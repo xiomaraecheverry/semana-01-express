@@ -1,13 +1,24 @@
 {
-  "name": "cooperativa-vivienda-semana1",
+  "name": "cooperativa-vivienda-semana2",
   "version": "1.0.0",
-  "description": "Servidor basico Express - Cooperativa de Vivienda",
-  "main": "index.js",
+  "description": "API CRUD en memoria de Viviendas - Cooperativa de Vivienda",
+  "main": "dist/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
-    "start": "node index.js"
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
-    "express": "^4.19.2"
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.21",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
   }
 }
