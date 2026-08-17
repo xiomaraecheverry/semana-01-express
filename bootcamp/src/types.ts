@@ -7,10 +7,33 @@ export interface Vivienda {
   asociadoAsignado: string | null;
   estado: 'Asignada' | 'Disponible';
   cooperativaId: string;
+  createdAt: string;
 }
 
-// DTO para la creación de vivienda (se omite el ID, que se genera automáticamente)
-export type CreateViviendaDto = Omit<Vivienda, 'id'>;
+// DTO para crear — sin campos auto-generados
+export type CreateViviendaDto = Omit<Vivienda, 'id' | 'createdAt'>;
 
-// DTO para la actualización de vivienda (todos los campos son opcionales)
+// DTO para actualizar — todos los campos opcionales
 export type UpdateViviendaDto = Partial<CreateViviendaDto>;
+
+// Contratos de respuesta (no cambiar nombres — son genéricos)
+export interface SingleResponse<T> {
+  data: T;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ErrorResponse {
+  error: string;
+  message: string;
+}
+
+export interface PaginationParams {
+  page: number;
+  limit: number;
+}
