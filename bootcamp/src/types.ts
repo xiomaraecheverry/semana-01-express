@@ -10,11 +10,9 @@ export interface Vivienda {
   createdAt: string;
 }
 
-// DTO para crear — sin campos auto-generados
-export type CreateViviendaDto = Omit<Vivienda, 'id' | 'createdAt'>;
+import { CreateViviendaDto, UpdateViviendaDto } from './schemas/viviendas.schema';
 
-// DTO para actualizar — todos los campos opcionales
-export type UpdateViviendaDto = Partial<CreateViviendaDto>;
+export { CreateViviendaDto, UpdateViviendaDto };
 
 // Contratos de respuesta (no cambiar nombres — son genéricos)
 export interface SingleResponse<T> {

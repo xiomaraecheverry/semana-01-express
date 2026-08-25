@@ -1,5 +1,6 @@
 import { CreateViviendaDto, UpdateViviendaDto, Vivienda, PaginatedResponse, PaginationParams } from '../types';
 import * as repo from '../repositories/viviendas.repository';
+import { AppError } from '../errors/AppError';
 
 export async function findAll(params: PaginationParams): Promise<PaginatedResponse<Vivienda>> {
   const { page, limit } = params;
@@ -16,22 +17,31 @@ export async function findAll(params: PaginationParams): Promise<PaginatedRespon
   };
 }
 
-export async function findById(id: number): Promise<Vivienda | undefined> {
-  return repo.findById(id);
+export async function findById(id: number): Promise<Vivienda> {
+  const vivienda = await repo.findById(id);
+  if (!vivienda) {
+    throw new AppError(404, `Vivienda con ID ${id} no encontrada`);
+  }
+  return vivienda;
 }
 
 export async function create(dto: CreateViviendaDto): Promise<Vivienda> {
   return repo.create(dto);
 }
 
-export async function update(id: number, dto: UpdateViviendaDto): Promise<Vivienda | undefined> {
+export async function update(id: number, dto: UpdateViviendaDto): Promise<Vivienda> {
   const exists = await repo.findById(id);
-  if (!exists) return undefined;
-  return repo.update(id, dto);
+  if (!exists) {
+    throw new AppError(404, `Vivienda con ID ${id} no encontrada`);
+  }
+  const updated = await repo.update(id, dto);
+  return updated!;
 }
 
-export async function remove(id: number): Promise<boolean> {
+export async function remove(id: number): Promise<void> {
   const exists = await repo.findById(id);
-  if (!exists) return false;
-  return repo.remove(id);
+  if (!exists) {
+    throw new AppError(404, `Vivienda con ID ${id} no encontrada`);
+  }
+  await repo.remove(id);
 }
