@@ -1,20 +1,46 @@
 import 'dotenv/config';
+import bcrypt from 'bcrypt';
 import { connectDB, disconnectDB } from './lib/mongoose';
 import { Cooperativa } from './models/cooperativa.model';
 import { Vivienda } from './models/vivienda.model';
+import { UserModel } from './models/user.model';
 import { logger } from './config/logger';
+
+const SALT_ROUNDS = 10;
 
 export async function seed(): Promise<void> {
   await connectDB();
 
   logger.info('--- Limpiando colecciones ---');
-  // 1. Limpiar colecciones en orden inverso (primero las que tienen referencias)
+  // 1. Limpiar colecciones en orden inverso
   await Vivienda.deleteMany({});
   await Cooperativa.deleteMany({});
+  await UserModel.deleteMany({});
   logger.info(' Colecciones limpiadas correctamente');
 
+  logger.info('--- Insertando Usuarios con Contraseñas Hasheadas ---');
+  // 2. Insertar usuarios de prueba
+  const hashedAdminPassword = await bcrypt.hash('Admin12345!', SALT_ROUNDS);
+  const hashedUserPassword = await bcrypt.hash('Asociado12345!', SALT_ROUNDS);
+
+  const [adminUser, normalUser] = await UserModel.insertMany([
+    {
+      email: 'admin@cooperativa.com',
+      password: hashedAdminPassword,
+      name: 'Administrador del Sistema',
+      role: 'admin',
+    },
+    {
+      email: 'asociado@cooperativa.com',
+      password: hashedUserPassword,
+      name: 'Carlos Mendoza Asociado',
+      role: 'user',
+    },
+  ]);
+  logger.info(` Insertados usuarios: ${adminUser.email} (admin) y ${normalUser.email} (user)`);
+
   logger.info('--- Insertando Cooperativas ---');
-  // 2. Insertar entidades secundarias y capturar sus IDs
+  // 3. Insertar entidades secundarias y capturar sus IDs
   const [coop1, coop2, coop3] = await Cooperativa.insertMany([
     {
       nombre: 'Cooperativa de Vivienda La Esperanza',
@@ -38,7 +64,7 @@ export async function seed(): Promise<void> {
   logger.info(` Insertadas 3 cooperativas con IDs: ${coop1._id}, ${coop2._id}, ${coop3._id}`);
 
   logger.info('--- Insertando Viviendas ---');
-  // 3. Insertar entidades principales referenciando a las secundarias
+  // 4. Insertar entidades principales referenciando a las secundarias
   const viviendas = await Vivienda.insertMany([
     {
       codigo: 'VIV-001',
@@ -106,7 +132,7 @@ export async function seed(): Promise<void> {
   ]);
 
   logger.info(` Insertadas ${viviendas.length} viviendas asociadas a sus cooperativas`);
-  logger.info(' Seed ejecutado exitosamente');
+  logger.info(' Seed ejecutado exitosamente con usuarios, cooperativas y viviendas');
 
   await disconnectDB();
 }

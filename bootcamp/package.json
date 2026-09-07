@@ -1,7 +1,7 @@
 {
-  "name": "cooperativa-vivienda-semana6",
+  "name": "cooperativa-vivienda-semana7",
   "version": "1.0.0",
-  "description": "Proyecto semana 06 — API REST con MongoDB y Mongoose — Cooperativa de Viviendas",
+  "description": "Proyecto semana 07 — API REST con Autenticación JWT completa — Cooperativa de Viviendas",
   "main": "dist/server.js",
   "engines": {
     "node": ">=22.0.0"
@@ -13,15 +13,21 @@
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.5",
     "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.5",
     "morgan": "^1.11.0",
     "winston": "^3.19.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^22.15.21",
     "tsx": "^4.19.4",
