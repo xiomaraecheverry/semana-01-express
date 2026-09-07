@@ -7,6 +7,7 @@ export const globalLimiter = rateLimit({
   max: 100,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: () => process.env['NODE_ENV'] === 'test',
   message: {
     error: 'Too Many Requests',
     message: 'Demasiadas solicitudes desde esta IP, por favor intenta de nuevo en 15 minutos',
@@ -19,6 +20,7 @@ export const authLimiter = rateLimit({
   max: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: () => process.env['NODE_ENV'] === 'test',
   message: {
     error: 'Too Many Requests',
     message: 'Demasiados intentos de autenticación, por favor intenta de nuevo en 15 minutos',

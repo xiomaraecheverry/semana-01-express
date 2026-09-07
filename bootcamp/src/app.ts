@@ -28,8 +28,12 @@ export function createApp(): Application {
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
 
-  // 4. Sanitización contra NoSQL Injection (elimina operadores como $gt, etc.)
-  app.use(mongoSanitize());
+  // 4. Sanitización contra NoSQL Injection (Express 5 compatible)
+  app.use((req, _res, next) => {
+    if (req.body) mongoSanitize.sanitize(req.body);
+    if (req.params) mongoSanitize.sanitize(req.params);
+    next();
+  });
 
   // 5. Logger HTTP Morgan + Winston
   app.use(morganMiddleware);
