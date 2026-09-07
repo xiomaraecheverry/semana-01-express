@@ -1,36 +1,28 @@
-import { Cooperativa } from '@prisma/client';
 import * as repo from '../repositories/cooperativas.repository';
-import { AppError } from '../errors/AppError';
-import { CreateCooperativaDto, UpdateCooperativaDto } from '../schemas/cooperativas.schema';
+import type { CreateCooperativaDto, UpdateCooperativaDto } from '../schemas/cooperativas.schema';
 
-export async function findAll(): Promise<Cooperativa[]> {
+export async function getAll() {
   return repo.findAll();
 }
 
-export async function findById(id: string): Promise<Cooperativa> {
-  const coop = await repo.findById(id);
-  if (!coop) {
-    throw new AppError(404, `Cooperativa con ID '${id}' no encontrada`);
-  }
-  return coop;
+export async function getById(id: string) {
+  return repo.findById(id);
 }
 
-export async function create(dto: CreateCooperativaDto): Promise<Cooperativa> {
+export async function createCooperativa(dto: CreateCooperativaDto) {
   return repo.create(dto);
 }
 
-export async function update(id: string, dto: UpdateCooperativaDto): Promise<Cooperativa> {
-  const exists = await repo.findById(id);
-  if (!exists) {
-    throw new AppError(404, `Cooperativa con ID '${id}' no encontrada`);
-  }
+export async function updateCooperativa(id: string, dto: UpdateCooperativaDto) {
   return repo.update(id, dto);
 }
 
-export async function remove(id: string): Promise<void> {
-  const exists = await repo.findById(id);
-  if (!exists) {
-    throw new AppError(404, `Cooperativa con ID '${id}' no encontrada`);
-  }
-  await repo.remove(id);
+export async function deleteCooperativa(id: string) {
+  return repo.remove(id);
 }
+
+export const findAll = getAll;
+export const findById = getById;
+export const create = createCooperativa;
+export const update = updateCooperativa;
+export const remove = deleteCooperativa;

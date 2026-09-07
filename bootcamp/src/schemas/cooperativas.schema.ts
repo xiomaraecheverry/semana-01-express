@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { objectIdRegex, idSchema } from './viviendas.schema';
+
+export { idSchema, objectIdRegex };
+export const objectIdSchema = idSchema;
 
 export const createCooperativaSchema = z.object({
   nombre: z

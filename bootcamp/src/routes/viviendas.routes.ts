@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import * as controller from '../controllers/viviendas.controller';
 
-export const viviendasRouter = Router();
+const router = Router();
 
-viviendasRouter.get('/', controller.getAll);
-viviendasRouter.get('/:id', controller.getById);
-viviendasRouter.post('/', controller.create);
-viviendasRouter.put('/:id', controller.update);
-viviendasRouter.delete('/:id', controller.remove);
+router.get('/', controller.getAll);
+router.get('/:id', controller.getById);
+router.post('/', controller.create);
+router.put('/:id', controller.update);
+router.delete('/:id', controller.remove);
+
+export { router as viviendasRouter };
+export default router;

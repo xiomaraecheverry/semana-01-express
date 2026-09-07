@@ -1,26 +1,34 @@
+import 'dotenv/config';
 import { createApp } from './app';
 import { logger } from './config/logger';
+import { connectDB, disconnectDB } from './lib/mongoose';
 
-const PORT = process.env.PORT ?? '3000';
+const PORT = Number(process.env['PORT'] ?? 3000);
 const app = createApp();
 
-const server = app.listen(Number(PORT), () => {
-  logger.info(`Server running on http://localhost:${PORT}`);
-});
+async function main(): Promise<void> {
+  // Conectar a la base de datos antes de iniciar el servidor
+  await connectDB();
 
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  logger.info('SIGTERM signal received. Shutting down gracefully...');
-  server.close(() => {
-    logger.info('Server closed. Exiting process.');
-    process.exit(0);
+  const server = app.listen(PORT, () => {
+    logger.info(`Servidor escuchando en http://localhost:${PORT}`);
   });
-});
 
-process.on('SIGINT', () => {
-  logger.info('SIGINT signal received. Shutting down gracefully...');
-  server.close(() => {
-    logger.info('Server closed. Exiting process.');
-    process.exit(0);
-  });
+  // Graceful shutdown
+  const shutdown = async (signal: string) => {
+    logger.info(`Señal ${signal} recibida. Cerrando servidor y desconectando base de datos...`);
+    server.close(async () => {
+      await disconnectDB();
+      logger.info('Servidor cerrado. Proceso finalizado.');
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+}
+
+main().catch((err: unknown) => {
+  logger.error('Error fatal al iniciar la aplicación:', { error: err });
+  process.exit(1);
 });

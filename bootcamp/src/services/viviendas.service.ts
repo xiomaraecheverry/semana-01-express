@@ -1,46 +1,32 @@
-import {
-  CreateViviendaDto,
-  UpdateViviendaDto,
-  ViviendaWithCooperativa,
-  PaginatedResponse,
-  PaginationParams,
-} from '../types';
 import * as repo from '../repositories/viviendas.repository';
-import { AppError } from '../errors/AppError';
+import type { CreateViviendaDto, UpdateViviendaDto } from '../schemas/viviendas.schema';
+import type { EstadoVivienda } from '../models/vivienda.model';
 
-export async function findAll(
-  params: PaginationParams
-): Promise<PaginatedResponse<ViviendaWithCooperativa>> {
-  return repo.findAll(params);
+export async function getAll(page = 1, limit = 10, search?: string, estado?: EstadoVivienda, cooperativaId?: string) {
+  return repo.findAll({ page, limit, search, estado, cooperativaId });
 }
 
-export async function findById(id: string): Promise<ViviendaWithCooperativa> {
-  const vivienda = await repo.findById(id);
-  if (!vivienda) {
-    throw new AppError(404, `Vivienda con ID '${id}' no encontrada`);
-  }
-  return vivienda;
+export async function getById(id: string) {
+  return repo.findById(id);
 }
 
-export async function create(dto: CreateViviendaDto): Promise<ViviendaWithCooperativa> {
+export async function createVivienda(dto: CreateViviendaDto) {
   return repo.create(dto);
 }
 
-export async function update(
-  id: string,
-  dto: UpdateViviendaDto
-): Promise<ViviendaWithCooperativa> {
-  const exists = await repo.findById(id);
-  if (!exists) {
-    throw new AppError(404, `Vivienda con ID '${id}' no encontrada`);
-  }
+export async function updateVivienda(id: string, dto: UpdateViviendaDto) {
   return repo.update(id, dto);
 }
 
-export async function remove(id: string): Promise<void> {
-  const exists = await repo.findById(id);
-  if (!exists) {
-    throw new AppError(404, `Vivienda con ID '${id}' no encontrada`);
-  }
-  await repo.remove(id);
+export async function deleteVivienda(id: string) {
+  return repo.remove(id);
 }
+
+export const findAll = (params: { page?: number; limit?: number; search?: string; estado?: EstadoVivienda; cooperativaId?: string } = {}) => {
+  return repo.findAll(params);
+};
+
+export const findById = getById;
+export const create = createVivienda;
+export const update = updateVivienda;
+export const remove = deleteVivienda;

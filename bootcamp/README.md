@@ -1,6 +1,6 @@
-# 🏠 Proyecto Semana 05: PostgreSQL + Prisma ORM — Cooperativa de Viviendas
+# 🏠 Proyecto Semana 06: MongoDB + Mongoose ORM — Cooperativa de Viviendas
 
-Este proyecto implementa los requisitos de la **Semana 05 del Bootcamp de ExpressJS**, migrando el almacenamiento en memoria a **PostgreSQL** mediante **Prisma ORM**, incorporando modelado relacional 1:N, claves primarias y foráneas en formato UUID, migraciones versionadas, seed idempotente y manejo robusto de errores de base de datos (`P2002`, `P2025`).
+Este proyecto implementa los requisitos de la **Semana 06 del Bootcamp de ExpressJS**, migrando el almacenamiento a **MongoDB** utilizando **Mongoose ORM**, incorporando modelado NoSQL por referencia (`ObjectId`), relación 1:N con `populate()`, paginación con `.lean()`, seed con datos de prueba, manejo robusto de errores específicos de MongoDB (`11000` Duplicate Key y `CastError`), y validación con **Zod**.
 
 ---
 
@@ -8,215 +8,201 @@ Este proyecto implementa los requisitos de la **Semana 05 del Bootcamp de Expres
 
 - **Dominio Asignado**: Cooperativa de Viviendas
 - **Recurso Principal**: Vivienda (`viviendas`)
-- **Recurso Secundario (Relación 1:N)**: Cooperativa (`cooperativas`)
+- **Recurso Secundario (Referencia 1:N)**: Cooperativa (`cooperativas`)
+- **Campo de Referencia**: `cooperativa: Types.ObjectId` con `ref: 'Cooperativa'`
 
-### Diagrama Entidad-Relación
+### Diagrama del Modelo de Datos (Documentos Referenciados)
 
 ```mermaid
 erDiagram
-    COOPERATIVA ||--o{ VIVIENDA : administra
-    COOPERATIVA {
-        uuid id PK "Identificador único UUID v4"
-        string nombre UK "Nombre único de la cooperativa"
-        string nit UK "NIT único empresarial"
-        string direccion "Dirección administrativa"
-        string telefono "Teléfono de contacto"
-        datetime createdAt "Fecha de creación"
-        datetime updatedAt "Fecha de última modificación"
+    COOPERATIVAS ||--o{ VIVIENDAS : administra
+    COOPERATIVAS {
+        ObjectId _id PK "Identificador único BSON (24 caracteres hex)"
+        string nombre UK "Nombre único de la cooperativa (trim, max 100)"
+        string nit UK "NIT único empresarial (trim, max 20)"
+        string direccion "Dirección física (trim, max 200)"
+        string telefono "Teléfono de contacto (trim, max 20)"
+        Date createdAt "Fecha de creación automática"
+        Date updatedAt "Fecha de actualización automática"
     }
-    VIVIENDA {
-        uuid id PK "Identificador único UUID v4"
-        string codigo UK "Código catastral/lote único (ej. MZA-A-LOTE-01)"
-        string direccion "Dirección física del inmueble"
-        float areaMetrosCuadrados "Área en metros cuadrados"
-        float valorEstimado "Avalúo comercial en pesos"
-        string asociadoAsignado "Nombre/ID del asociado (opcional)"
-        enum estado "Estado: Asignada | Disponible"
-        uuid cooperativaId FK "UUID de la Cooperativa administradora"
-        datetime createdAt "Fecha de creación"
-        datetime updatedAt "Fecha de última modificación"
+    VIVIENDAS {
+        ObjectId _id PK "Identificador único BSON (24 caracteres hex)"
+        string codigo UK "Código único catastral (trim, uppercase, max 50)"
+        string direccion "Dirección del inmueble (trim, max 200)"
+        number areaMetrosCuadrados "Área en metros cuadrados (> 0)"
+        number valorEstimado "Valor comercial en pesos (>= 0)"
+        string asociadoAsignado "Nombre del asociado adjudicatario (opcional)"
+        string estado "Enum: Disponible | Asignada"
+        ObjectId cooperativa FK "Referencia a Cooperativa (ref: 'Cooperativa')"
+        Date createdAt "Fecha de creación automática"
+        Date updatedAt "Fecha de actualización automática"
     }
 ```
 
 ---
 
-## ⚙️ Características Implementadas
+## ⚙️ Características Técnicas Implementadas
 
-1. **Modelos y Tipos Derivados con Prisma**:
-   - Cumplimiento de la regla del bootcamp: toda clave primaria y foránea es `UUID` (`id String @id @default(uuid()) @db.Uuid`).
-   - Relación 1:N modelada con `@relation(fields: [cooperativaId], references: [id], onDelete: Cascade)`.
-   - Tipos TypeScript inferidos y derivados directamente desde `@prisma/client` (`Vivienda`, `Cooperativa`, `EstadoVivienda`, `ViviendaWithCooperativa`) sin duplicar interfaces manuales.
+1. **Modelos Mongoose con Validadores y Timestamps**:
+   - `Cooperativa`: campos `nombre` y `nit` con índice `unique: true`, validación de `required` y `maxlength`. Timestamps automáticos (`createdAt`, `updatedAt`).
+   - `Vivienda`: campo `codigo` único y en mayúsculas (`uppercase: true`), `areaMetrosCuadrados` con mínimo `min: 1`, `valorEstimado` con mínimo `min: 0`, `estado` con validador `enum: ['Disponible', 'Asignada']`.
+   - Referencia mediante `Schema.Types.ObjectId` hacia `'Cooperativa'`.
 
-2. **Patrón Singleton de Prisma Client**:
-   - Implementado en `src/lib/prisma.ts` usando `globalThis` para evitar saturación de conexiones en recarga rápida durante desarrollo.
+2. **Consultas de Alto Rendimiento con `.lean()` y `populate()`**:
+   - Todas las consultas de lectura (`find`, `findById`) utilizan `.lean()` para omitir la instanciación de hidratación de Mongoose, optimizando tiempos de respuesta y uso de memoria.
+   - La entidad principal (`Vivienda`) implementa `.populate('cooperativa')` en `findAll` y `findById`, retornando la información completa de la cooperativa administradora.
 
-3. **Manejo Especializado de Errores Prisma**:
-   - `P2002` (Violación de restricción única / Unique constraint) → Capturado y transformado en `AppError(409, 'Ya existe una vivienda con el código...')`.
-   - `P2025` (Registro no encontrado en update/delete) → Capturado y transformado en `AppError(404, 'Vivienda con ID ... no encontrada')`.
-   - `P2003` (Violación de clave foránea) → Capturado y transformado en `AppError(404, 'La cooperativa con ID ... no existe')`.
-   - Middleware centralizado `errorHandler` que procesa tanto `AppError` como `ZodError` y excepciones globales.
+3. **Manejo Centralizado de Errores de MongoDB**:
+   - **Error 11000 (Duplicate Key)**: Capturado en el repositorio y middleware global, transformado en `AppError(409, 'Conflicto: Ya existe un registro con ese...')`.
+   - **CastError (ID inválido)**: Capturado cuando se ingresa un ID que no cumple el formato BSON ObjectId de 24 caracteres hex, transformado en `AppError(400, 'ID inválido: ...')`.
+   - **ValidationError**: Capturado y respondido con `400 Bad Request`.
+   - **Recurso no encontrado (null)**: Transformado en `AppError(404, '... no encontrada')`.
 
-4. **Paginación en Base de Datos**:
-   - Endpoint `GET /api/v1/viviendas?page=1&limit=10` utiliza `skip`, `take`, `orderBy` y `prisma.vivienda.count()` simultáneos con `Promise.all` para máxima eficiencia sin sobrecarga de memoria.
-   - Retorno con contrato `{ data: [...], total, page, limit }`.
+4. **Validación de Esquemas con Zod**:
+   - Validación previa a la base de datos para `POST` y `PUT`.
+   - `objectIdSchema`: valida mediante expresión regular `/^[0-9a-fA-F]{24}$/`.
 
-5. **Relaciones Eager con `include`**:
-   - Consultas de viviendas integran la información completa de su `cooperativa` asociada mediante `include: { cooperativa: true }` evitando el problema de consultas N+1.
+5. **Paginación y Filtros**:
+   - `GET /api/v1/viviendas?page=1&limit=10&search=torre` ejecuta paralelamente `countDocuments` y `find().skip().limit()` con `Promise.all`.
+   - Retorna: `{ data: [...], total, page, limit, totalPages }`.
+
+6. **Seed Idempotente**:
+   - Inserción ordenada: limpia primero colecciones dependientes (`Vivienda.deleteMany({})`) y luego secundarias (`Cooperativa.deleteMany({})`).
+   - Inserta cooperativas, obtiene sus `_id` e inserta viviendas asociadas con datos realistas.
 
 ---
 
-## 🚀 Instrucciones de Ejecución
+## 🚀 Puesta en Marcha
 
-### 1. Requisitos Previos
-- Docker Desktop en ejecución.
-- Node.js versión 22 o superior.
+### 1. Iniciar Base de Datos MongoDB con Docker
 
-### 2. Variables de Entorno
-Copia el archivo de ejemplo si no tienes un `.env`:
-```bash
-cp .env.example .env
-```
-Contenido por defecto:
-```env
-PORT=3001
-NODE_ENV=development
-DATABASE_URL="postgresql://bootcamp:bootcamp123@localhost:5433/bootcamp_dev?schema=public"
-```
-
-### 3. Iniciar el Contenedor PostgreSQL
 ```bash
 docker compose up -d
 ```
-El contenedor se inicia en el puerto `5433` (mapeado al `5432` interno) con volumen persistente.
 
-### 4. Ejecutar Migraciones de Prisma
-```bash
-npx prisma migrate dev --name init
-```
-Esto genera la base de datos `bootcamp_dev`, crea las tablas `cooperativas` y `viviendas` e inicializa el cliente Prisma.
+### 2. Configurar Variables de Entorno
 
-### 5. Poblar la Base de Datos (Seed Idempotente)
-```bash
-npx prisma db seed
+Crea o revisa el archivo `.env`:
+
+```env
+PORT=3000
+NODE_ENV=development
+MONGODB_URI=mongodb://bootcamp:bootcamp123@localhost:27017/cooperativa_db?authSource=admin
 ```
 
-**Salida de ejecución del Seed:**
-```text
-🌱 Iniciando seed para Cooperativa de Viviendas...
-🧹 Base de datos limpiada exitosamente
-🏢 Cooperativas creadas: 2
-🏠 6 viviendas creadas exitosamente
-✅ Seed completado con éxito
+### 3. Ejecutar el Seed de Datos
+
+```bash
+npm run seed
 ```
 
-### 6. Iniciar Servidor en Desarrollo
+### 4. Compilar e Iniciar el Servidor
+
 ```bash
+# Modo desarrollo con recarga automática:
 npm run dev
+
+# Compilar TypeScript:
+npm run build
+
+# Iniciar producción:
+npm start
 ```
-Servidor disponible en `http://localhost:3001`.
 
 ---
 
-## 📡 Documentación de Endpoints
+## 📡 Endpoints de la API
 
-### Recurso Principal: Viviendas (`/api/v1/viviendas`)
+### 🏢 Cooperativas (`/api/v1/cooperativas`)
 
-| Método | Ruta | Descripción | Status Exitoso |
-|--------|------|-------------|:--------------:|
-| `GET` | `/api/v1/viviendas?page=1&limit=5` | Listar viviendas con paginación y relación de cooperativa | `200 OK` |
-| `GET` | `/api/v1/viviendas/:id` | Obtener detalle de una vivienda por UUID con su cooperativa | `200 OK` |
-| `POST` | `/api/v1/viviendas` | Crear una nueva vivienda (valida con Zod, verifica código único) | `201 Created` |
-| `PUT` | `/api/v1/viviendas/:id` | Actualizar parcialmente o totalmente una vivienda | `200 OK` |
-| `DELETE` | `/api/v1/viviendas/:id` | Eliminar una vivienda por UUID | `204 No Content` |
+| Método | Endpoint | Descripción | Código Éxito |
+|---|---|---|---|
+| `GET` | `/api/v1/cooperativas` | Listar todas las cooperativas (ordenadas por nombre) | `200 OK` |
+| `GET` | `/api/v1/cooperativas/:id` | Obtener cooperativa por ID ObjectId | `200 OK` |
+| `POST` | `/api/v1/cooperativas` | Crear nueva cooperativa | `201 Created` |
+| `PUT` | `/api/v1/cooperativas/:id` | Actualizar cooperativa existente | `200 OK` |
+| `DELETE`| `/api/v1/cooperativas/:id` | Eliminar cooperativa y sus viviendas en cascada | `204 No Content`|
 
-#### Ejemplo: `GET /api/v1/viviendas?page=1&limit=2`
+#### Ejemplo Body `POST /api/v1/cooperativas`:
+```json
+{
+  "nombre": "Cooperativa San Jerónimo",
+  "nit": "900.888.777-4",
+  "direccion": "Calle 72 #10-34, Bogotá",
+  "telefono": "+57 601 4445566"
+}
+```
+
+---
+
+### 🏠 Viviendas (`/api/v1/viviendas`)
+
+| Método | Endpoint | Descripción | Código Éxito |
+|---|---|---|---|
+| `GET` | `/api/v1/viviendas` | Listar viviendas con paginación, filtros y `populate('cooperativa')` | `200 OK` |
+| `GET` | `/api/v1/viviendas/:id` | Obtener vivienda por ID con `populate('cooperativa')` | `200 OK` |
+| `POST` | `/api/v1/viviendas` | Registrar nueva vivienda asociada a una cooperativa | `201 Created` |
+| `PUT` | `/api/v1/viviendas/:id` | Actualizar vivienda existente | `200 OK` |
+| `DELETE`| `/api/v1/viviendas/:id` | Eliminar vivienda por ID | `204 No Content`|
+
+#### Parámetros de Consulta para `GET /api/v1/viviendas`:
+- `page`: Número de página (default: 1).
+- `limit`: Cantidad de registros por página (default: 10).
+- `search`: Búsqueda textual insensible a mayúsculas sobre `codigo`, `direccion` o `asociadoAsignado`.
+- `estado`: Filtrar por `'Disponible'` o `'Asignada'`.
+- `cooperativaId`: Filtrar por el ID ObjectId de la cooperativa.
+
+#### Ejemplo Respuesta `GET /api/v1/viviendas?page=1&limit=2`:
 ```json
 {
   "data": [
     {
-      "id": "a823b123-c456-4d78-8e90-123456789abc",
-      "codigo": "MZA-F-LOTE-11",
-      "direccion": "Calle 63 # 28-19, Manzana F",
-      "areaMetrosCuadrados": 78,
-      "valorEstimado": 145000000,
-      "asociadoAsignado": null,
-      "estado": "Disponible",
-      "cooperativaId": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
-      "createdAt": "2026-09-06T19:00:00.000Z",
-      "updatedAt": "2026-09-06T19:00:00.000Z",
+      "_id": "6732f91a92e10a24b1234567",
+      "codigo": "VIV-001",
+      "direccion": "Calle 100 #15-30 Torre 1 Apto 402",
+      "areaMetrosCuadrados": 72.5,
+      "valorEstimado": 210000000,
+      "asociadoAsignado": "Carlos Mendoza",
+      "estado": "Asignada",
       "cooperativa": {
-        "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
-        "nombre": "Cooperativa de Hábitat y Desarrollo Andino (COOPANDINA)",
-        "nit": "800.987.654-3",
-        "direccion": "Calle 72 # 11-20, Bogotá",
-        "telefono": "+57 1 7442200"
-      }
+        "_id": "6732f91a92e10a24b7654321",
+        "nombre": "Cooperativa de Vivienda La Esperanza",
+        "nit": "900.123.456-1",
+        "direccion": "Av. Caracas #45-12, Bogotá",
+        "telefono": "+57 601 2345678"
+      },
+      "createdAt": "2026-09-07T00:30:00.000Z",
+      "updatedAt": "2026-09-07T00:30:00.000Z"
     }
   ],
-  "total": 6,
+  "total": 7,
   "page": 1,
-  "limit": 2
+  "limit": 2,
+  "totalPages": 4
 }
 ```
 
-#### Ejemplo: `POST /api/v1/viviendas`
-**Payload:**
+#### Ejemplo Body `POST /api/v1/viviendas`:
 ```json
 {
-  "codigo": "MZA-G-LOTE-01",
-  "direccion": "Avenida Siempre Viva # 123",
-  "areaMetrosCuadrados": 82.5,
-  "valorEstimado": 155000000,
-  "asociadoAsignado": "Laura Restrepo",
-  "estado": "Asignada",
-  "cooperativaId": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"
-}
-```
-**Respuesta `201 Created`:**
-```json
-{
-  "data": {
-    "id": "e95a14f2-51ab-41c3-8822-7789a4cdb012",
-    "codigo": "MZA-G-LOTE-01",
-    "direccion": "Avenida Siempre Viva # 123",
-    "areaMetrosCuadrados": 82.5,
-    "valorEstimado": 155000000,
-    "asociadoAsignado": "Laura Restrepo",
-    "estado": "Asignada",
-    "cooperativaId": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
-    "createdAt": "2026-09-06T19:15:00.000Z",
-    "updatedAt": "2026-09-06T19:15:00.000Z",
-    "cooperativa": {
-      "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
-      "nombre": "Cooperativa de Hábitat y Desarrollo Andino (COOPANDINA)",
-      "nit": "800.987.654-3",
-      "direccion": "Calle 72 # 11-20, Bogotá",
-      "telefono": "+57 1 7442200"
-    }
-  }
+  "codigo": "VIV-008",
+  "direccion": "Carrera 7 #140-20 Apto 901",
+  "areaMetrosCuadrados": 88.0,
+  "valorEstimado": 310000000,
+  "asociadoAsignado": null,
+  "estado": "Disponible",
+  "cooperativa": "6732f91a92e10a24b7654321"
 }
 ```
 
-#### Ejemplo: Respuesta de Conflicto `409 Conflict` (Código duplicado - P2002)
-```json
-{
-  "error": "Application Error",
-  "message": "Ya existe una vivienda con el código 'MZA-A-LOTE-01'"
-}
-```
+---
 
-#### Ejemplo: Respuesta No Encontrado `404 Not Found` (P2025)
-```json
-{
-  "error": "Application Error",
-  "message": "Vivienda con ID '00000000-0000-0000-0000-000000000000' no encontrada"
-}
-```
+## 🧪 Pruebas y Códigos de Estado HTTP
 
-### Recurso Secundario: Cooperativas (`/api/v1/cooperativas`)
-Endpoints disponibles:
-- `GET /api/v1/cooperativas`
-- `GET /api/v1/cooperativas/:id`
-- `POST /api/v1/cooperativas`
-- `PUT /api/v1/cooperativas/:id`
-- `DELETE /api/v1/cooperativas/:id`
+- **200 OK**: Petición exitosa de consulta o actualización.
+- **201 Created**: Creación exitosa de Cooperativa o Vivienda.
+- **204 No Content**: Eliminación exitosa (`DELETE`).
+- **400 Bad Request**: Formato inválido de datos (Zod) o `CastError` (ID no es ObjectId hex de 24 caracteres).
+- **404 Not Found**: Identificador inexistente en la base de datos o ruta no definida.
+- **409 Conflict**: Violación de restricción única (`11000`), como duplicidad de `codigo` en vivienda o `nit`/`nombre` en cooperativa.
+- **500 Internal Server Error**: Errores no controlados, capturados y registrados en logs.

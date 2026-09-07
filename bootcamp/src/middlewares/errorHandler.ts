@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { Prisma } from '@prisma/client';
+import mongoose from 'mongoose';
 import { AppError } from '../errors/AppError';
 import { logger } from '../config/logger';
 
@@ -10,7 +10,7 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = process.env['NODE_ENV'] === 'production';
 
   if (err instanceof ZodError) {
     res.status(400).json({
@@ -33,21 +33,36 @@ export function errorHandler(
     return;
   }
 
-  if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    if (err.code === 'P2025') {
-      res.status(404).json({
-        error: 'Not Found',
-        message: 'Recurso no encontrado en la base de datos',
-      });
-      return;
-    }
-    if (err.code === 'P2002') {
-      res.status(409).json({
-        error: 'Conflict',
-        message: 'Ya existe un registro con ese valor único',
-      });
-      return;
-    }
+  // Mongoose CastError (ID inválido)
+  if (err instanceof mongoose.Error.CastError) {
+    logger.warn(`CastError: ${err.message}`);
+    res.status(400).json({
+      error: 'Bad Request',
+      message: `ID inválido: ${err.value}`,
+    });
+    return;
+  }
+
+  // MongoDB 11000 Duplicate Key Error
+  if (err && typeof err === 'object' && 'code' in err && (err as { code: number }).code === 11000) {
+    const keyPattern = (err as { keyPattern?: Record<string, unknown> }).keyPattern;
+    const field = keyPattern ? Object.keys(keyPattern)[0] : 'campo único';
+    logger.warn(`DuplicateKeyError (11000): campo duplicado ${field}`);
+    res.status(409).json({
+      error: 'Conflict',
+      message: `Conflicto: Ya existe un registro con ese valor en el campo ${field}`,
+    });
+    return;
+  }
+
+  // Mongoose ValidationError
+  if (err instanceof mongoose.Error.ValidationError) {
+    logger.warn(`Mongoose ValidationError: ${err.message}`);
+    res.status(400).json({
+      error: 'Validation Error',
+      message: err.message,
+    });
+    return;
   }
 
   const message = err instanceof Error ? err.message : 'Error interno del servidor';

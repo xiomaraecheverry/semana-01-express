@@ -4,13 +4,12 @@ import * as service from '../services/viviendas.service';
 import {
   createViviendaSchema,
   updateViviendaSchema,
-  idSchema,
+  objectIdSchema,
   CreateViviendaDto,
   UpdateViviendaDto,
 } from '../schemas/viviendas.schema';
-import { SingleResponse, PaginatedResponse, ViviendaWithCooperativa } from '../types';
+import { EstadoVivienda } from '../models/vivienda.model';
 
-// Helper para extraer issues de un ZodError
 function formatIssues(error: z.ZodError): Array<{ field: string; message: string }> {
   return error.issues.map((issue) => ({
     field: issue.path.join('.') || 'id',
@@ -20,12 +19,14 @@ function formatIssues(error: z.ZodError): Array<{ field: string; message: string
 
 export async function getAll(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.max(1, Number(req.query.limit) || 10);
+    const page = Math.max(1, Number(req.query['page']) || 1);
+    const limit = Math.max(1, Math.min(100, Number(req.query['limit']) || 10));
+    const search = req.query['search'] as string | undefined;
+    const estado = req.query['estado'] as EstadoVivienda | undefined;
+    const cooperativaId = (req.query['cooperativaId'] ?? req.query['cooperativa']) as string | undefined;
 
-    const result = await service.findAll({ page, limit });
-
-    res.json(result satisfies PaginatedResponse<ViviendaWithCooperativa>);
+    const result = await service.getAll(page, limit, search, estado, cooperativaId);
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -33,19 +34,18 @@ export async function getAll(req: Request, res: Response, next: NextFunction): P
 
 export async function getById(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const parsed = idSchema.safeParse(req.params.id);
+    const parsed = objectIdSchema.safeParse(req.params['id']);
     if (!parsed.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Parámetro inválido: el id debe ser un UUID válido',
+        message: 'Parámetro inválido: el id debe ser un ObjectId válido de 24 caracteres',
         issues: formatIssues(parsed.error),
       });
       return;
     }
     const id = parsed.data;
-
-    const vivienda = await service.findById(id);
-    res.json({ data: vivienda } satisfies SingleResponse<ViviendaWithCooperativa>);
+    const vivienda = await service.getById(id);
+    res.json(vivienda);
   } catch (err) {
     next(err);
   }
@@ -63,9 +63,8 @@ export async function create(req: Request, res: Response, next: NextFunction): P
       return;
     }
     const dto: CreateViviendaDto = result.data;
-
-    const newVivienda = await service.create(dto);
-    res.status(201).json({ data: newVivienda } satisfies SingleResponse<ViviendaWithCooperativa>);
+    const newVivienda = await service.createVivienda(dto);
+    res.status(201).json(newVivienda);
   } catch (err) {
     next(err);
   }
@@ -73,11 +72,11 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 
 export async function update(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const parsedId = idSchema.safeParse(req.params.id);
+    const parsedId = objectIdSchema.safeParse(req.params['id']);
     if (!parsedId.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Parámetro inválido: el id debe ser un UUID válido',
+        message: 'Parámetro inválido: el id debe ser un ObjectId válido de 24 caracteres',
         issues: formatIssues(parsedId.error),
       });
       return;
@@ -94,9 +93,8 @@ export async function update(req: Request, res: Response, next: NextFunction): P
       return;
     }
     const dto: UpdateViviendaDto = result.data;
-
-    const updatedVivienda = await service.update(id, dto);
-    res.json({ data: updatedVivienda } satisfies SingleResponse<ViviendaWithCooperativa>);
+    const updatedVivienda = await service.updateVivienda(id, dto);
+    res.json(updatedVivienda);
   } catch (err) {
     next(err);
   }
@@ -104,18 +102,17 @@ export async function update(req: Request, res: Response, next: NextFunction): P
 
 export async function remove(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const parsed = idSchema.safeParse(req.params.id);
-    if (!parsed.success) {
+    const parsedId = objectIdSchema.safeParse(req.params['id']);
+    if (!parsedId.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Parámetro inválido: el id debe ser un UUID válido',
-        issues: formatIssues(parsed.error),
+        message: 'Parámetro inválido: el id debe ser un ObjectId válido de 24 caracteres',
+        issues: formatIssues(parsedId.error),
       });
       return;
     }
-    const id = parsed.data;
-
-    await service.remove(id);
+    const id = parsedId.data;
+    await service.deleteVivienda(id);
     res.status(204).send();
   } catch (err) {
     next(err);

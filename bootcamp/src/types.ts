@@ -1,29 +1,23 @@
-import type { Vivienda, Cooperativa, EstadoVivienda, Prisma } from '@prisma/client';
-import { CreateViviendaDto, UpdateViviendaDto } from './schemas/viviendas.schema';
+import type { IVivienda, EstadoVivienda } from './models/vivienda.model';
+import type { ICooperativa } from './models/cooperativa.model';
+import type { CreateViviendaDto, UpdateViviendaDto } from './schemas/viviendas.schema';
+import type { CreateCooperativaDto, UpdateCooperativaDto } from './schemas/cooperativas.schema';
 
-export type { Vivienda, Cooperativa, EstadoVivienda };
-export { CreateViviendaDto, UpdateViviendaDto };
+export type {
+  IVivienda,
+  ICooperativa,
+  EstadoVivienda,
+  CreateViviendaDto,
+  UpdateViviendaDto,
+  CreateCooperativaDto,
+  UpdateCooperativaDto,
+};
 
-// Tipo extendido que incluye la relación con Cooperativa
-export type ViviendaWithCooperativa = Prisma.ViviendaGetPayload<{
-  include: { cooperativa: true };
-}>;
-
-// Contratos genéricos de respuesta
-export interface SingleResponse<T> {
-  data: T;
-}
-
-export interface PaginatedResponse<T> {
+export interface PaginatedResult<T> {
   data: T[];
   total: number;
   page: number;
-  limit: number;
-}
-
-export interface ErrorResponse {
-  error: string;
-  message: string;
+  totalPages: number;
 }
 
 export interface PaginationParams {

@@ -4,12 +4,10 @@ import * as service from '../services/cooperativas.service';
 import {
   createCooperativaSchema,
   updateCooperativaSchema,
+  objectIdSchema,
   CreateCooperativaDto,
   UpdateCooperativaDto,
 } from '../schemas/cooperativas.schema';
-import { idSchema } from '../schemas/viviendas.schema';
-import { SingleResponse } from '../types';
-import { Cooperativa } from '@prisma/client';
 
 function formatIssues(error: z.ZodError): Array<{ field: string; message: string }> {
   return error.issues.map((issue) => ({
@@ -20,8 +18,8 @@ function formatIssues(error: z.ZodError): Array<{ field: string; message: string
 
 export async function getAll(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const cooperativas = await service.findAll();
-    res.json({ data: cooperativas });
+    const cooperativas = await service.getAll();
+    res.json(cooperativas);
   } catch (err) {
     next(err);
   }
@@ -29,17 +27,17 @@ export async function getAll(_req: Request, res: Response, next: NextFunction): 
 
 export async function getById(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const parsed = idSchema.safeParse(req.params.id);
+    const parsed = objectIdSchema.safeParse(req.params['id']);
     if (!parsed.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Parámetro inválido: el id debe ser un UUID válido',
+        message: 'Parámetro inválido: el id debe ser un ObjectId válido de 24 caracteres',
         issues: formatIssues(parsed.error),
       });
       return;
     }
-    const cooperativa = await service.findById(parsed.data);
-    res.json({ data: cooperativa } satisfies SingleResponse<Cooperativa>);
+    const cooperativa = await service.getById(parsed.data);
+    res.json(cooperativa);
   } catch (err) {
     next(err);
   }
@@ -57,8 +55,8 @@ export async function create(req: Request, res: Response, next: NextFunction): P
       return;
     }
     const dto: CreateCooperativaDto = result.data;
-    const newCoop = await service.create(dto);
-    res.status(201).json({ data: newCoop } satisfies SingleResponse<Cooperativa>);
+    const newCoop = await service.createCooperativa(dto);
+    res.status(201).json(newCoop);
   } catch (err) {
     next(err);
   }
@@ -66,11 +64,11 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 
 export async function update(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const parsedId = idSchema.safeParse(req.params.id);
+    const parsedId = objectIdSchema.safeParse(req.params['id']);
     if (!parsedId.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Parámetro inválido: el id debe ser un UUID válido',
+        message: 'Parámetro inválido: el id debe ser un ObjectId válido de 24 caracteres',
         issues: formatIssues(parsedId.error),
       });
       return;
@@ -85,8 +83,8 @@ export async function update(req: Request, res: Response, next: NextFunction): P
       return;
     }
     const dto: UpdateCooperativaDto = result.data;
-    const updatedCoop = await service.update(parsedId.data, dto);
-    res.json({ data: updatedCoop } satisfies SingleResponse<Cooperativa>);
+    const updatedCoop = await service.updateCooperativa(parsedId.data, dto);
+    res.json(updatedCoop);
   } catch (err) {
     next(err);
   }
@@ -94,16 +92,16 @@ export async function update(req: Request, res: Response, next: NextFunction): P
 
 export async function remove(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const parsedId = idSchema.safeParse(req.params.id);
+    const parsedId = objectIdSchema.safeParse(req.params['id']);
     if (!parsedId.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Parámetro inválido: el id debe ser un UUID válido',
+        message: 'Parámetro inválido: el id debe ser un ObjectId válido de 24 caracteres',
         issues: formatIssues(parsedId.error),
       });
       return;
     }
-    await service.remove(parsedId.data);
+    await service.deleteCooperativa(parsedId.data);
     res.status(204).send();
   } catch (err) {
     next(err);

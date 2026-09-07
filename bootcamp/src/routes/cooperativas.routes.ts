@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import * as controller from '../controllers/cooperativas.controller';
 
-export const cooperativasRouter = Router();
+const router = Router();
 
-cooperativasRouter.get('/', controller.getAll);
-cooperativasRouter.get('/:id', controller.getById);
-cooperativasRouter.post('/', controller.create);
-cooperativasRouter.put('/:id', controller.update);
-cooperativasRouter.delete('/:id', controller.remove);
+router.get('/', controller.getAll);
+router.get('/:id', controller.getById);
+router.post('/', controller.create);
+router.put('/:id', controller.update);
+router.delete('/:id', controller.remove);
+
+export { router as cooperativasRouter };
+export default router;
