@@ -1,45 +1,75 @@
-# 🏠 Proyecto Semana 07: Autenticación con JWT y Cookies HttpOnly — Cooperativa de Viviendas
+# 🏠 Proyecto Semana 08: Autorización RBAC y Capas de Seguridad — Cooperativa de Viviendas
 
-Este proyecto implementa los requisitos de la **Semana 07 del Bootcamp de ExpressJS**, incorporando un sistema de autenticación completo y seguro basado en **JSON Web Tokens (JWT)**, almacenamiento en **Cookies HttpOnly**, rotación de **Refresh Tokens**, hash de contraseñas con **bcrypt** y protección de rutas del dominio mediante middleware de autenticación (`authMiddleware`).
-
----
-
-## 🔐 Arquitectura de Seguridad Implementada
-
-| Mecanismo | Implementación | Propósito |
-|---|---|---|
-| **Hash de Contraseñas** | `bcrypt` con 10 salt rounds | Evita almacenar texto plano y resiste ataques de diccionario/fuerza bruta. |
-| **Protección contra User Enumeration** | Mensaje idéntico `"Credenciales inválidas"` (401) | No revela si falló el email o la contraseña. |
-| **Cookies HttpOnly** | `httpOnly: true`, `sameSite: 'lax'`, `secure: production` | Inmune al robo de tokens por inyección de scripts (XSS). |
-| **Secretos JWT Separados** | `JWT_ACCESS_SECRET` ≠ `JWT_REFRESH_SECRET` | Evita que un token de refresco sea usado como access token. |
-| **Access Token de Corta Duración** | Válido por 15 minutos | Limita la ventana de exposición en caso de filtración. |
-| **Refresh Token con Rotación** | Válido por 7 días, hasheado con bcrypt en BD | Cada uso genera un nuevo par de tokens e invalida el anterior. |
-| **Logout Seguro** | Invalida el hash en BD y limpia las cookies del cliente | Termina la sesión tanto en backend como en frontend. |
-| **Protección de Dominio** | `authMiddleware` en `/api/v1/viviendas` y `/api/v1/cooperativas` | Solo usuarios autenticados pueden operar los recursos. |
+Este proyecto implementa los requisitos de la **Semana 08 del Bootcamp de ExpressJS**, consolidando una arquitectura de seguridad integral que incluye **Control de Acceso Basado en Roles (RBAC)**, protección de cabeceras HTTP con **Helmet**, mitigación de fuerza bruta con **Rate Limiting** diferenciado, control de orígenes cruzados con **CORS Whitelist**, y sanitización contra **NoSQL Injection** con `express-mongo-sanitize`.
 
 ---
 
-## 📋 Modelo de Usuario (`User`)
+## 🛡️ Capas de Seguridad Implementadas
 
 ```mermaid
-erDiagram
-    USER {
-        ObjectId _id PK "Identificador único BSON"
-        string email UK "Correo único (lowercase, trim)"
-        string password "Hash bcrypt (select: false)"
-        string name "Nombre completo del usuario"
-        string role "Enum: 'user' | 'admin' (default: 'user')"
-        string refreshToken "Hash bcrypt del refresh token (select: false)"
-        Date createdAt "Fecha de registro"
-        Date updatedAt "Fecha de actualización"
-    }
+flowchart TD
+    A["Cliente (Browser / Thunder Client)"] --> B["1. Helmet (Cabeceras HTTP Seguras)"]
+    B --> C["2. Global Rate Limiter (100 req / 15 min)"]
+    C --> D["3. CORS con Whitelist"]
+    D --> E["4. Body & Cookie Parser"]
+    E --> F["5. Mongo Sanitize (Previene NoSQL Injection)"]
+    F --> G{"6. Enrutamiento"}
+    G -->|Ruta Pública| H["Controlador Público"]
+    G -->|Auth Endpoint| I["Auth Limiter (5 req / 15 min) -> Auth Controller"]
+    G -->|Ruta Protegida| J["authMiddleware (Valida JWT)"]
+    J -->|Cualquier Rol| K["Controlador Usuario / Lectura"]
+    J -->|requireRole('admin')| L["Controlador Administrador / Escritura"]
 ```
+
+---
+
+## 🔐 Matriz de Roles y Permisos (RBAC)
+
+| Recurso | Método | Endpoint | Permiso / Rol Requerido | Descripción |
+|---|---|---|---|---|
+| **Health** | `GET` | `/health` / `/api/v1/health` | Público | Comprobación de estado del servicio |
+| **Público** | `GET` | `/api/v1/users/public` | Público | Información general de la cooperativa |
+| **Auth** | `POST` | `/api/v1/auth/register` | Público *(Auth Limiter)* | Registro de nuevos usuarios |
+| **Auth** | `POST` | `/api/v1/auth/login` | Público *(Auth Limiter)* | Inicio de sesión y emisión de cookies HttpOnly |
+| **Auth** | `POST` | `/api/v1/auth/refresh` | Público | Rotación y renovación de tokens |
+| **Auth** | `GET` | `/api/v1/auth/me` | Autenticado (`user`, `admin`) | Perfil del usuario en sesión |
+| **Auth** | `POST` | `/api/v1/auth/logout` | Autenticado (`user`, `admin`) | Cierre de sesión e invalidación de tokens |
+| **Dashboard** | `GET` | `/api/v1/users/dashboard` | Autenticado (`user`, `admin`) | Panel de control de usuario |
+| **Admin Users** | `GET` | `/api/v1/users/admin/users` | **Admin Only** | Listado de usuarios del sistema |
+| **Viviendas** | `GET` | `/api/v1/viviendas` | Autenticado (`user`, `admin`) | Consulta paginada con populate |
+| **Viviendas** | `GET` | `/api/v1/viviendas/:id` | Autenticado (`user`, `admin`) | Detalle de vivienda |
+| **Viviendas** | `POST` | `/api/v1/viviendas` | **Admin Only** | Registro de nuevas viviendas |
+| **Viviendas** | `PUT/PATCH` | `/api/v1/viviendas/:id` | **Admin Only** | Actualización de viviendas |
+| **Viviendas** | `DELETE` | `/api/v1/viviendas/:id` | **Admin Only** | Eliminación de viviendas |
+| **Cooperativas** | `GET` | `/api/v1/cooperativas` | Autenticado (`user`, `admin`) | Listado de cooperativas |
+| **Cooperativas** | `GET` | `/api/v1/cooperativas/:id` | Autenticado (`user`, `admin`) | Detalle de cooperativa |
+| **Cooperativas** | `POST` | `/api/v1/cooperativas` | **Admin Only** | Creación de cooperativa |
+| **Cooperativas** | `PUT/PATCH` | `/api/v1/cooperativas/:id` | **Admin Only** | Edición de cooperativa |
+| **Cooperativas** | `DELETE` | `/api/v1/cooperativas/:id` | **Admin Only** | Eliminación de cooperativa |
+
+---
+
+## ⚙️ Detalle de las Capas Técnicas
+
+1. **Helmet (Cabeceras de Seguridad)**:
+   - Añade automáticamente cabeceras como `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy` y `Strict-Transport-Security`.
+2. **Rate Limiting Diferenciado (`express-rate-limit`)**:
+   - **Global:** Máximo 100 peticiones por ventana de 15 minutos en cualquier endpoint (`standardHeaders: 'draft-7'`).
+   - **Autenticación:** Máximo 5 intentos por cada 15 minutos en `/api/v1/auth/login` y `/register`, respondiendo con código HTTP `429 Too Many Requests`.
+3. **CORS con Whitelist**:
+   - Configurado con lista blanca explícita (`http://localhost:5173`, `http://localhost:3000`, `http://localhost:3001`). No utiliza comodines `*` permisivos.
+4. **Sanitización contra Inyección NoSQL**:
+   - `express-mongo-sanitize` intercepta y elimina recursivamente operadores maliciosos como `$gt`, `$ne` o claves con `$` de `req.body`, `req.query` y `req.params`.
+5. **RBAC con `requireRole`**:
+   - Middleware de orden superior (`requireRole('admin')`) que verifica `req.user.role`.
+   - Si no hay usuario autenticado: `401 Unauthorized`.
+   - Si el rol no tiene permisos suficientes: `403 Forbidden`.
 
 ---
 
 ## 🚀 Puesta en Marcha
 
-### 1. Iniciar MongoDB en Docker
+### 1. Iniciar Base de Datos con Docker
 
 ```bash
 docker compose up -d
@@ -47,37 +77,35 @@ docker compose up -d
 
 ### 2. Configurar Variables de Entorno
 
-Revisa tu archivo `.env`:
+Asegúrate de que tu archivo `.env` contenga:
 
 ```env
 PORT=3000
 NODE_ENV=development
 MONGODB_URI=mongodb://bootcamp:bootcamp123@localhost:27017/cooperativa_db?authSource=admin
 
-# Secretos JWT (deben ser diferentes y seguros)
+# Secretos JWT (diferentes entre sí)
 JWT_ACCESS_SECRET=super_secret_access_key_cooperativa_jwt_2026_access_token
 JWT_REFRESH_SECRET=super_secret_refresh_key_cooperativa_jwt_2026_refresh_token
 ```
 
-### 3. Ejecutar el Seed de Datos
-
-Inserta usuarios de prueba con contraseñas hasheadas, cooperativas y viviendas:
+### 3. Ejecutar Seed de Datos
 
 ```bash
 npm run seed
 ```
 
-**Credenciales sembradas por defecto:**
-- **Administrador:** `admin@cooperativa.com` / `Admin12345!` (Rol: `admin`)
-- **Asociado:** `asociado@cooperativa.com` / `Asociado12345!` (Rol: `user`)
+**Usuarios precargados:**
+- 🛡️ **Admin:** `admin@cooperativa.com` / `Admin12345!` (Rol: `admin`)
+- 👤 **Asociado:** `asociado@cooperativa.com` / `Asociado12345!` (Rol: `user`)
 
-### 4. Compilar e Iniciar la API
+### 4. Iniciar el Servidor
 
 ```bash
-# Desarrollo con recarga en caliente:
+# Modo desarrollo:
 npm run dev
 
-# Compilar TypeScript:
+# Compilar producción:
 npm run build
 
 # Iniciar producción:
@@ -86,123 +114,27 @@ npm start
 
 ---
 
-## 📡 Referencia de Endpoints
+## 🧪 Pruebas de Seguridad en Thunder Client / Postman
 
-### 🔑 Autenticación (`/api/v1/auth`)
+### Prueba 1: Cabeceras de Seguridad (Helmet)
+- Ejecutar `GET http://localhost:3000/health`.
+- Verificar en la pestaña Headers:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: SAMEORIGIN`
 
-| Método | Endpoint | Acceso | Descripción |
-|---|---|---|---|
-| `POST` | `/api/v1/auth/register` | Público | Registra un nuevo usuario con contraseña hasheada |
-| `POST` | `/api/v1/auth/login` | Público | Autentica y emite cookies HttpOnly (`accessToken` y `refreshToken`) |
-| `GET` | `/api/v1/auth/me` | Protegido | Devuelve el perfil del usuario autenticado |
-| `POST` | `/api/v1/auth/refresh` | Público | Rota el refresh token y renueva el access token |
-| `POST` | `/api/v1/auth/logout` | Protegido | Invalida el refresh token en BD y limpia cookies |
+### Prueba 2: Verificación de Rate Limiting
+- Enviar 6 peticiones seguidas a `POST http://localhost:3000/api/v1/auth/login`.
+- A partir de la 6ª petición, la respuesta será `429 Too Many Requests`.
+- Verificar las cabeceras `RateLimit-Limit`, `RateLimit-Remaining` y `RateLimit-Reset`.
 
-#### 1. Registro (`POST /api/v1/auth/register`)
-**Body:**
-```json
-{
-  "email": "nuevo.socio@cooperativa.com",
-  "password": "Password123!",
-  "name": "Andrea Morales"
-}
-```
-**Respuesta (201 Created):**
-```json
-{
-  "id": "6732f91a92e10a24b1234567",
-  "email": "nuevo.socio@cooperativa.com",
-  "name": "Andrea Morales",
-  "role": "user"
-}
-```
+### Prueba 3: Control de Acceso RBAC (403 Forbidden vs 200 OK)
+1. Iniciar sesión como usuario normal: `POST /api/v1/auth/login` con `asociado@cooperativa.com`.
+2. Intentar registrar una vivienda: `POST /api/v1/viviendas`.
+   - **Resultado:** `403 Forbidden` (`"Acceso denegado: permisos insuficientes. Roles requeridos: admin"`).
+3. Iniciar sesión como admin: `POST /api/v1/auth/login` con `admin@cooperativa.com`.
+4. Reintentar `POST /api/v1/viviendas`.
+   - **Resultado:** `201 Created`.
 
-#### 2. Login (`POST /api/v1/auth/login`)
-**Body:**
-```json
-{
-  "email": "nuevo.socio@cooperativa.com",
-  "password": "Password123!"
-}
-```
-**Respuesta (200 OK):**
-```json
-{
-  "message": "Login exitoso"
-}
-```
-*Cookies emitidas:*
-- `accessToken`: duración 15 minutos, `httpOnly: true`, `path: /`.
-- `refreshToken`: duración 7 días, `httpOnly: true`, `path: /api/v1/auth`.
-
-#### 3. Perfil (`GET /api/v1/auth/me`)
-*Requiere cookie `accessToken` o header `Authorization: Bearer <token>`.*
-**Respuesta (200 OK):**
-```json
-{
-  "id": "6732f91a92e10a24b1234567",
-  "email": "nuevo.socio@cooperativa.com",
-  "name": "Andrea Morales",
-  "role": "user"
-}
-```
-
-#### 4. Refresh (`POST /api/v1/auth/refresh`)
-*Envía automáticamente la cookie `refreshToken`.*
-**Respuesta (200 OK):**
-```json
-{
-  "message": "Tokens renovados"
-}
-```
-
-#### 5. Logout (`POST /api/v1/auth/logout`)
-*Requiere autenticación.*
-**Respuesta (200 OK):**
-```json
-{
-  "message": "Sesión cerrada"
-}
-```
-
----
-
-### 🏠 Recursos Protegidos del Dominio
-
-Todas las operaciones sobre **Viviendas** y **Cooperativas** están protegidas por `authMiddleware`. Si se invocan sin cookie o token válido, retornan `401 Unauthorized`.
-
-#### Viviendas (`/api/v1/viviendas`) — *Protegido*
-- `GET    /api/v1/viviendas` (Paginación + búsqueda + `populate`)
-- `GET    /api/v1/viviendas/:id` (Consulta con `populate`)
-- `POST   /api/v1/viviendas` (Crear vivienda)
-- `PUT    /api/v1/viviendas/:id` (Actualizar completa)
-- `PATCH  /api/v1/viviendas/:id` (Actualizar parcial)
-- `DELETE /api/v1/viviendas/:id` (Eliminar vivienda)
-
-#### Cooperativas (`/api/v1/cooperativas`) — *Protegido*
-- `GET    /api/v1/cooperativas` (Listar cooperativas)
-- `GET    /api/v1/cooperativas/:id` (Obtener por ID)
-- `POST   /api/v1/cooperativas` (Crear cooperativa)
-- `PUT    /api/v1/cooperativas/:id` (Actualizar completa)
-- `PATCH  /api/v1/cooperativas/:id` (Actualizar parcial)
-- `DELETE /api/v1/cooperativas/:id` (Eliminar en cascada)
-
----
-
-## 🧪 Pruebas con Thunder Client / Postman
-
-1. **Intento sin autenticación:**
-   - Enviar `GET http://localhost:3000/api/v1/viviendas`.
-   - **Resultado esperado:** `401 Unauthorized` (`"No autenticado — token no encontrado"`).
-2. **Iniciar sesión:**
-   - Enviar `POST http://localhost:3000/api/v1/auth/login` con `admin@cooperativa.com` y `Admin12345!`.
-   - **Resultado esperado:** `200 OK`, con cookies `accessToken` y `refreshToken` asignadas en la respuesta.
-3. **Acceso autorizado:**
-   - Reintentar `GET http://localhost:3000/api/v1/viviendas`.
-   - **Resultado esperado:** `200 OK` con listado paginado y cooperativa populada.
-4. **Rotación de tokens:**
-   - Enviar `POST http://localhost:3000/api/v1/auth/refresh`.
-   - **Resultado esperado:** `200 OK` con nuevo par de tokens.
-5. **Cerrar sesión:**
-   - Enviar `POST http://localhost:3000/api/v1/auth/logout`.
-   - **Resultado esperado:** `200 OK`, cookies eliminadas. Una petición posterior a `/api/v1/viviendas` retornará `401`.
+### Prueba 4: Protección contra NoSQL Injection
+- Enviar payload malicioso en login: `{"email": {"$gt": ""}, "password": "xyz"}`.
+- El middleware `mongoSanitize` desinfecta el cuerpo de la petición evitando la manipulación de la consulta en MongoDB.

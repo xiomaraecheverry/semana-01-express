@@ -1,7 +1,7 @@
 {
-  "name": "cooperativa-vivienda-semana7",
+  "name": "cooperativa-vivienda-semana8",
   "version": "1.0.0",
-  "description": "Proyecto semana 07 — API REST con Autenticación JWT completa — Cooperativa de Viviendas",
+  "description": "Proyecto semana 08 — API REST con RBAC y Capas de Seguridad — Cooperativa de Viviendas",
   "main": "dist/server.js",
   "engines": {
     "node": ">=22.0.0"
@@ -15,8 +15,12 @@
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
     "dotenv": "^16.4.5",
     "express": "^5.1.0",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.5",
     "morgan": "^1.11.0",
@@ -26,7 +30,9 @@
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.1",
+    "@types/express-mongo-sanitize": "^1.3.2",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^22.15.21",

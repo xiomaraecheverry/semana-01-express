@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import * as authController from '../controllers/auth.controller';
 import { authMiddleware } from '../middlewares/auth.middleware';
+import { authLimiter } from '../config/security';
 
 const router = Router();
 
-// Rutas públicas
-router.post('/register', authController.register);
-router.post('/login', authController.login);
+// Rutas públicas con rate limiting contra fuerza bruta
+router.post('/register', authLimiter, authController.register);
+router.post('/login', authLimiter, authController.login);
 router.post('/refresh', authController.refresh);
 
 // Rutas protegidas

@@ -18,6 +18,10 @@ export async function findById(id: string): Promise<IUser | null> {
   return UserModel.findById(id);
 }
 
+export async function findAll(): Promise<IUser[]> {
+  return UserModel.find();
+}
+
 export async function create(dto: RegisterDto): Promise<IUser> {
   return UserModel.create(dto);
 }
