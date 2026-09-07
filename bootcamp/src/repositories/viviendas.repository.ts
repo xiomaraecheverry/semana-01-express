@@ -1,94 +1,109 @@
-import { Vivienda, CreateViviendaDto, UpdateViviendaDto } from '../types';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../errors/AppError';
+import {
+  ViviendaWithCooperativa,
+  CreateViviendaDto,
+  UpdateViviendaDto,
+  PaginationParams,
+  PaginatedResponse,
+} from '../types';
 
-const store: Vivienda[] = [
-  {
-    id: 1,
-    codigo: "MZA-A-LOTE-01",
-    direccion: "Calle 10 # 5-20, Manzana A",
-    areaMetrosCuadrados: 72.5,
-    valorEstimado: 135000000.0,
-    asociadoAsignado: "María Fernanda Gómez (Asociada #2089)",
-    estado: "Asignada",
-    cooperativaId: "COP-01",
-    createdAt: "2026-08-02T22:32:22.000Z"
-  },
-  {
-    id: 2,
-    codigo: "MZA-B-LOTE-14",
-    direccion: "Carrera 15 # 8-45, Manzana B",
-    areaMetrosCuadrados: 85.0,
-    valorEstimado: 160000000.0,
-    asociadoAsignado: "Carlos Mendoza (Asociado #1042)",
-    estado: "Asignada",
-    cooperativaId: "COP-02",
-    createdAt: "2026-08-09T21:57:58.000Z"
-  },
-  {
-    id: 3,
-    codigo: "MZA-C-LOTE-05",
-    direccion: "Avenida 4 # 12-30, Manzana C",
-    areaMetrosCuadrados: 90.0,
-    valorEstimado: 180000000.0,
-    asociadoAsignado: null,
-    estado: "Disponible",
-    cooperativaId: "COP-03",
-    createdAt: "2026-08-10T12:00:00.000Z"
-  },
-  {
-    id: 4,
-    codigo: "MZA-D-LOTE-09",
-    direccion: "Calle 18 # 22-10, Manzana D",
-    areaMetrosCuadrados: 65.0,
-    valorEstimado: 120000000.0,
-    asociadoAsignado: null,
-    estado: "Disponible",
-    cooperativaId: "COP-04",
-    createdAt: "2026-08-11T12:00:00.000Z"
+export async function findAll(
+  params: PaginationParams
+): Promise<PaginatedResponse<ViviendaWithCooperativa>> {
+  const { page, limit } = params;
+  const skip = (page - 1) * limit;
+
+  const [data, total] = await Promise.all([
+    prisma.vivienda.findMany({
+      skip,
+      take: limit,
+      include: { cooperativa: true },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.vivienda.count(),
+  ]);
+
+  return {
+    data,
+    total,
+    page,
+    limit,
+  };
+}
+
+export async function findById(id: string): Promise<ViviendaWithCooperativa | null> {
+  return prisma.vivienda.findUnique({
+    where: { id },
+    include: { cooperativa: true },
+  });
+}
+
+export async function create(dto: CreateViviendaDto): Promise<ViviendaWithCooperativa> {
+  try {
+    return await prisma.vivienda.create({
+      data: {
+        codigo: dto.codigo,
+        direccion: dto.direccion,
+        areaMetrosCuadrados: dto.areaMetrosCuadrados,
+        valorEstimado: dto.valorEstimado,
+        asociadoAsignado: dto.asociadoAsignado,
+        estado: dto.estado,
+        cooperativaId: dto.cooperativaId,
+      },
+      include: { cooperativa: true },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2002') {
+        throw new AppError(409, `Ya existe una vivienda con el código '${dto.codigo}'`);
+      }
+      if (err.code === 'P2003') {
+        throw new AppError(404, `La cooperativa con ID '${dto.cooperativaId}' no existe`);
+      }
+    }
+    throw err;
   }
-];
-
-let nextId = 5;
-
-export async function findAll(): Promise<Vivienda[]> {
-  return store.map(v => ({ ...v }));
 }
 
-export async function findById(id: number): Promise<Vivienda | undefined> {
-  const vivienda = store.find(v => v.id === id);
-  if (!vivienda) return undefined;
-  return { ...vivienda };
+export async function update(
+  id: string,
+  dto: UpdateViviendaDto
+): Promise<ViviendaWithCooperativa> {
+  try {
+    return await prisma.vivienda.update({
+      where: { id },
+      data: dto,
+      include: { cooperativa: true },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2025') {
+        throw new AppError(404, `Vivienda con ID '${id}' no encontrada`);
+      }
+      if (err.code === 'P2002') {
+        throw new AppError(409, `Ya existe una vivienda con el código especificado`);
+      }
+      if (err.code === 'P2003') {
+        throw new AppError(404, `La cooperativa con ID '${dto.cooperativaId}' no existe`);
+      }
+    }
+    throw err;
+  }
 }
 
-export async function create(dto: CreateViviendaDto): Promise<Vivienda> {
-  const newVivienda: Vivienda = {
-    id: nextId++,
-    ...dto,
-    createdAt: new Date().toISOString()
-  };
-  store.push(newVivienda);
-  return { ...newVivienda };
-}
-
-export async function update(id: number, dto: UpdateViviendaDto): Promise<Vivienda | undefined> {
-  const index = store.findIndex(v => v.id === id);
-  if (index === -1) return undefined;
-
-  const cleanDto = Object.fromEntries(
-    Object.entries(dto).filter(([_, value]) => value !== undefined)
-  );
-
-  store[index] = {
-    ...store[index]!,
-    ...cleanDto,
-    id
-  };
-
-  return { ...store[index]! };
-}
-
-export async function remove(id: number): Promise<boolean> {
-  const index = store.findIndex(v => v.id === id);
-  if (index === -1) return false;
-  store.splice(index, 1);
-  return true;
+export async function remove(id: string): Promise<void> {
+  try {
+    await prisma.vivienda.delete({
+      where: { id },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2025') {
+        throw new AppError(404, `Vivienda con ID '${id}' no encontrada`);
+      }
+    }
+    throw err;
+  }
 }

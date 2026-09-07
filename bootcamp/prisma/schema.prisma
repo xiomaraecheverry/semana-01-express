@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Cooperativa {
+  id        String     @id @default(uuid()) @db.Uuid
+  nombre    String     @unique
+  nit       String     @unique
+  direccion String
+  telefono  String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  viviendas Vivienda[]
+
+  @@map("cooperativas")
+}
+
+model Vivienda {
+  id                  String         @id @default(uuid()) @db.Uuid
+  codigo              String         @unique
+  direccion           String
+  areaMetrosCuadrados Float
+  valorEstimado       Float
+  asociadoAsignado    String?
+  estado              EstadoVivienda @default(Disponible)
+  cooperativaId       String         @db.Uuid
+  cooperativa         Cooperativa    @relation(fields: [cooperativaId], references: [id], onDelete: Cascade)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@map("viviendas")
+}
+
+enum EstadoVivienda {
+  Asignada
+  Disponible
+}

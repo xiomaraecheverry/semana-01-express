@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Application, Request, Response } from 'express';
 import { viviendasRouter } from './routes/viviendas.routes';
+import { cooperativasRouter } from './routes/cooperativas.routes';
 import { morganMiddleware } from './config/logger';
 import { notFound } from './middlewares/notFound';
 import { errorHandler } from './middlewares/errorHandler';
@@ -19,8 +20,9 @@ export function createApp(): Application {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
-  // 4. Rutas del recurso principal (viviendas)
+  // 4. Rutas de recursos
   app.use('/api/v1/viviendas', viviendasRouter);
+  app.use('/api/v1/cooperativas', cooperativasRouter);
 
   // 5. Manejador de rutas no encontradas (404)
   app.use(notFound);

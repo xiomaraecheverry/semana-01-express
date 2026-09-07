@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+export const idSchema = z.string().uuid({
+  message: 'El id debe ser un UUID válido',
+});
+
 export const createViviendaSchema = z.object({
   codigo: z
     .string({ required_error: 'El código es obligatorio' })
@@ -25,8 +29,7 @@ export const createViviendaSchema = z.object({
   }),
   cooperativaId: z
     .string({ required_error: 'El ID de la cooperativa es obligatorio' })
-    .min(1, 'El ID de la cooperativa no puede estar vacío')
-    .trim(),
+    .uuid('El ID de la cooperativa debe ser un UUID válido'),
 });
 
 export const updateViviendaSchema = createViviendaSchema.partial();

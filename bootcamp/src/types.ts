@@ -1,20 +1,15 @@
-export interface Vivienda {
-  id: number;
-  codigo: string;
-  direccion: string;
-  areaMetrosCuadrados: number;
-  valorEstimado: number;
-  asociadoAsignado: string | null;
-  estado: 'Asignada' | 'Disponible';
-  cooperativaId: string;
-  createdAt: string;
-}
-
+import type { Vivienda, Cooperativa, EstadoVivienda, Prisma } from '@prisma/client';
 import { CreateViviendaDto, UpdateViviendaDto } from './schemas/viviendas.schema';
 
+export type { Vivienda, Cooperativa, EstadoVivienda };
 export { CreateViviendaDto, UpdateViviendaDto };
 
-// Contratos de respuesta (no cambiar nombres — son genéricos)
+// Tipo extendido que incluye la relación con Cooperativa
+export type ViviendaWithCooperativa = Prisma.ViviendaGetPayload<{
+  include: { cooperativa: true };
+}>;
+
+// Contratos genéricos de respuesta
 export interface SingleResponse<T> {
   data: T;
 }
